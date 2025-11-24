@@ -369,9 +369,11 @@ public class UIHelpers {
                     int selectedRow = table.getEditingRow();
                     String maHD = (String) table.getModel().getValueAt(selectedRow, 0);
 
-                    JOptionPane.showMessageDialog(dialogParent,
-                                  "Chức năng SỬA cho mã HĐ: " + maHD + " hiện đang được phát triển. (Panel: " + (giaoDichPanel != null ? "có" : "không") + ")",
-                                  "Chức Năng Chưa Hoàn Thiện", JOptionPane.INFORMATION_MESSAGE);
+                       if (giaoDichPanel != null) {
+                JFrame frame = (JFrame) SwingUtilities.getWindowAncestor(table);
+                SuaGiaoDichDialog dialog = new SuaGiaoDichDialog(frame, giaoDichPanel, maHD);
+                dialog.setVisible(true);
+            }
                 }
             }
             isPushed = false;
