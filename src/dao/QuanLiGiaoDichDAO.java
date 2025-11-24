@@ -287,5 +287,52 @@ public class QuanLiGiaoDichDAO {
     // public boolean updateGiaoDich(QuanLiGiaoDich giaoDichHienTai) {
     //     throw new UnsupportedOperationException("Not supported yet.");
     // }
+// ⭐ THÊM 3 PHƯƠNG THỨC NÀY VÀO CUỐI CLASS QuanLiGiaoDichDAO (trước dấu } cuối)
 
+    /**
+     * Lấy tổng số thú đã bán trong khoảng thời gian
+     */
+    public int getTotalPetsSold(String startDateStr, String endDateStr) throws SQLException {
+        List<QuanLiGiaoDich> filteredList = filterGiaoDichByDateRange(startDateStr, endDateStr);
+        
+        return (int) filteredList.stream()
+            .filter(gd -> gd.getTrangThai() != null && 
+                         gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+            .count();
+    }
+
+    /**
+     * Tính tổng doanh thu trong khoảng thời gian
+     */
+    public double getTotalRevenue(String startDateStr, String endDateStr) throws SQLException {
+        List<QuanLiGiaoDich> filteredList = filterGiaoDichByDateRange(startDateStr, endDateStr);
+        
+        return filteredList.stream()
+            .filter(gd -> gd.getTrangThai() != null && 
+                         gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+            .mapToDouble(QuanLiGiaoDich::getTongTien)
+            .sum();
+    }
+
+    /**
+     * Tính doanh thu trung bình mỗi hóa đơn
+     */
+    public double getAverageRevenue(String startDateStr, String endDateStr) throws SQLException {
+        List<QuanLiGiaoDich> filteredList = filterGiaoDichByDateRange(startDateStr, endDateStr);
+        
+        List<QuanLiGiaoDich> paidInvoices = filteredList.stream()
+            .filter(gd -> gd.getTrangThai() != null && 
+                         gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+            .collect(java.util.stream.Collectors.toList());
+        
+        if (paidInvoices.isEmpty()) {
+            return 0.0;
+        }
+        
+        double totalRevenue = paidInvoices.stream()
+            .mapToDouble(QuanLiGiaoDich::getTongTien)
+            .sum();
+        
+        return totalRevenue / paidInvoices.size();
+    }
 }

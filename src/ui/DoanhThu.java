@@ -62,17 +62,28 @@ public class DoanhThu extends JPanel implements GiaoDichActionListener {
         loadInitialData();
     }
     
-    private void loadInitialData() {
-        try {
-            List<QuanLiGiaoDich> allGiaoDich = giaoDichDAO.getAllGiaoDich();
-            // Cập nhật thống kê ban đầu
-            updateStatCards(allGiaoDich); 
-            
-            loadDataToTable(convertGiaoDichToTableData(allGiaoDich));
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(this, "Lỗi tải dữ liệu ban đầu: " + e.getMessage(), "Lỗi DB", JOptionPane.ERROR_MESSAGE);
-        }
+   private void loadInitialData() {
+    try {
+        List<QuanLiGiaoDich> allGiaoDich = giaoDichDAO.getAllGiaoDich();
+        
+        // Lọc chỉ hóa đơn đã thanh toán
+        List<QuanLiGiaoDich> paidInvoices = allGiaoDich.stream()
+            .filter(gd -> gd.getTrangThai() != null && 
+                         gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+            .collect(java.util.stream.Collectors.toList());
+        
+        // Cập nhật thống kê
+        updateStatCards(paidInvoices); 
+        
+        // Hiển thị bảng
+        loadDataToTable(convertGiaoDichToTableData(paidInvoices));
+    } catch (SQLException e) {
+        JOptionPane.showMessageDialog(this, 
+            "Lỗi tải dữ liệu ban đầu: " + e.getMessage(), 
+            "Lỗi DB", 
+            JOptionPane.ERROR_MESSAGE);
     }
+}
     
     private JFrame getTopLevelFrame() {
         return (JFrame) SwingUtilities.getWindowAncestor(this);
@@ -246,65 +257,79 @@ public class DoanhThu extends JPanel implements GiaoDichActionListener {
     }
     
     private void updateStatCards(List<QuanLiGiaoDich> giaoDichList) {
-        if (giaoDichList == null || giaoDichList.isEmpty()) {
-            totalRevenueCard.setValue("0 VND");
-            totalPetsSoldCard.setValue("0");
-            averageRevenueCard.setValue("0 VND");
-            return;
-        }
-
-        double totalRevenue = 0;
-        int totalPetsSold = 0;
-        int soHoaDon = giaoDichList.size();
-        
-        int soThuBanRaMoiHoaDon = 1; 
-
-        for (QuanLiGiaoDich gd : giaoDichList) {
-            totalRevenue += gd.getTongTien();
-            totalPetsSold += soThuBanRaMoiHoaDon; 
-        }
-
-        double averageRevenue = totalRevenue / soHoaDon;
-
-        // Cập nhật giao diện bằng các thuộc tính đã lưu
-        totalRevenueCard.setValue(formatVND(totalRevenue) + " VND");
-        totalPetsSoldCard.setValue(String.valueOf(totalPetsSold));
-        averageRevenueCard.setValue(formatVND(averageRevenue) + " VND");
+    if (giaoDichList == null || giaoDichList.isEmpty()) {
+        totalRevenueCard.setValue("0 VND");
+        totalPetsSoldCard.setValue("0");
+        averageRevenueCard.setValue("0 VND");
+        return;
     }
+
+    // Chỉ tính các hóa đơn "Đã thanh toán"
+    List<QuanLiGiaoDich> paidInvoices = giaoDichList.stream()
+        .filter(gd -> gd.getTrangThai() != null && 
+                     gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+        .collect(java.util.stream.Collectors.toList());
+
+    // Tính tổng doanh thu
+    double totalRevenue = paidInvoices.stream()
+        .mapToDouble(QuanLiGiaoDich::getTongTien)
+        .sum();
+
+    // Tổng số thú bán ra (mỗi hóa đơn = 1 thú)
+    int totalPetsSold = paidInvoices.size();
+
+    // Doanh thu trung bình
+    double averageRevenue = totalPetsSold > 0 ? totalRevenue / totalPetsSold : 0;
+
+    // Cập nhật giao diện
+    totalRevenueCard.setValue(formatVND(totalRevenue) + " VND");
+    totalPetsSoldCard.setValue(String.valueOf(totalPetsSold));
+    averageRevenueCard.setValue(formatVND(averageRevenue) + " VND");
+}
     
     private void handleFilter() {
-        String startDate = dateField1.getText().trim();
-        String endDate = dateField2.getText().trim();
+    String startDate = dateField1.getText().trim();
+    String endDate = dateField2.getText().trim();
+    
+    try {
+        List<QuanLiGiaoDich> filteredGiaoDichList = giaoDichDAO.filterGiaoDichByDateRange(startDate, endDate);
         
-        try {
-            List<QuanLiGiaoDich> filteredGiaoDichList = giaoDichDAO.filterGiaoDichByDateRange(startDate, endDate);
-            
-            updateStatCards(filteredGiaoDichList); 
-            
-            List<Object[]> dataForTable = convertGiaoDichToTableData(filteredGiaoDichList);
-            loadDataToTable(dataForTable);
-            
-            // Hiển thị thông báo kết quả
-            int count = filteredGiaoDichList != null ? filteredGiaoDichList.size() : 0;
-            JFrame parentFrame = getTopLevelFrame();
-            
-            String dateInfo = (startDate.isEmpty() && endDate.isEmpty()) 
-                            ? "tất cả các ngày" 
-                            : "từ " + startDate + " đến " + endDate;
-                            
-            if (parentFrame != null) {
-                        JOptionPane.showMessageDialog(
-                            parentFrame, 
-                            "Đã lọc thành công. Tìm thấy " + count + " hóa đơn " + dateInfo + ".", 
-                            "Lọc Doanh Thu", 
-                            JOptionPane.INFORMATION_MESSAGE
-                        );
-            }
-            
-        } catch (SQLException e) {
-            JOptionPane.showMessageDialog(getTopLevelFrame(), "Lỗi khi lọc dữ liệu: " + e.getMessage(), "Lỗi Cơ Sở Dữ Liệu", JOptionPane.ERROR_MESSAGE);
+        // Chỉ hiển thị các hóa đơn "Đã thanh toán"
+        List<QuanLiGiaoDich> paidInvoices = filteredGiaoDichList.stream()
+            .filter(gd -> gd.getTrangThai() != null && 
+                         gd.getTrangThai().equalsIgnoreCase("Đã thanh toán"))
+            .collect(java.util.stream.Collectors.toList());
+        
+        // Cập nhật thống kê với dữ liệu đã lọc
+        updateStatCards(paidInvoices);
+        
+        List<Object[]> dataForTable = convertGiaoDichToTableData(paidInvoices);
+        loadDataToTable(dataForTable);
+        
+        // Hiển thị thông báo kết quả
+        int count = paidInvoices.size();
+        JFrame parentFrame = getTopLevelFrame();
+        
+        String dateInfo = (startDate.isEmpty() && endDate.isEmpty()) 
+                        ? "tất cả các ngày" 
+                        : "từ " + startDate + " đến " + endDate;
+                        
+        if (parentFrame != null) {
+            JOptionPane.showMessageDialog(
+                parentFrame, 
+                "Đã lọc thành công. Tìm thấy " + count + " hóa đơn đã thanh toán " + dateInfo + ".", 
+                "Lọc Doanh Thu", 
+                JOptionPane.INFORMATION_MESSAGE
+            );
         }
+        
+    } catch (SQLException e) {
+        JOptionPane.showMessageDialog(getTopLevelFrame(), 
+            "Lỗi khi lọc dữ liệu: " + e.getMessage(), 
+            "Lỗi Cơ Sở Dữ Liệu", 
+            JOptionPane.ERROR_MESSAGE);
     }
+}
     
     // ⭐ 2. TRIỂN KHAI PHƯƠNG THỨC XÓA TỪ INTERFACE GiaoDichActionListener
     @Override
